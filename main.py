@@ -98,3 +98,58 @@ def menu_tampilkan(perpus):
 
 def menu_log(perpus):
     perpus.tampilkan_log()
+
+def tampilkan_pilihan():
+    print("\n" + "=" * 42)
+    print("   APLIKASI PERPUSTAKAAN KELOMPOK 3 (MySQL)")
+    print("=" * 42)
+    print("1. Tambah Data Buku")
+    print("2. Cari Data Buku")
+    print("3. Perbarui Data Buku")
+    print("4. Hapus Data Buku")
+    print("5. Tampilkan Semua Buku")
+    print("6. Tampilkan Riwayat Log Aktivitas")
+    print("0. Keluar")
+    print("=" * 42)
+
+
+def main():
+    db = DatabaseHandler(DB_CONFIG)
+    if db.get_koneksi() is None:
+        print("Program dihentikan karena gagal terhubung ke MySQL.")
+        return
+
+    log = LogHandler(db)
+    perpus = Perpustakaan(db, log)
+
+    try:
+        while True:
+            tampilkan_pilihan()
+            pilihan = input("Pilih menu (0-6): ").strip()
+
+            if pilihan == "1":
+                menu_tambah(perpus)
+            elif pilihan == "2":
+                menu_cari(perpus)
+            elif pilihan == "3":
+                menu_update(perpus)
+            elif pilihan == "4":
+                menu_hapus(perpus)
+            elif pilihan == "5":
+                menu_tampilkan(perpus)
+            elif pilihan == "6":
+                menu_log(perpus)
+            elif pilihan == "0":
+                print("\nMenutup koneksi dan keluar dari program. Terima kasih!")
+                break
+            else:
+                print("\nPilihan tidak valid, silakan pilih angka 0-6!")
+    except KeyboardInterrupt:
+        print("\nProgram dihentikan oleh pengguna.")
+    finally:
+        perpus.tutup_koneksi()
+        print("Koneksi MySQL ditutup.")
+
+
+if __name__ == "__main__":
+    main()
