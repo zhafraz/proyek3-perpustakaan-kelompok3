@@ -13,4 +13,4 @@ CREATE TABLE IF NOT EXISTS log_aktivitas (
     id_log INT AUTO_INCREMENT PRIMARY KEY,
     jenis_transaksi ENUM('add', 'find', 'update', 'delete') NOT NULL,
     waktu_transaksi DATETIME DEFAULT CURRENT_TIMESTAMP
-);
+);  
