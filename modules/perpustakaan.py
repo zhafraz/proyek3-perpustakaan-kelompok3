@@ -1,4 +1,99 @@
+from modues.buku import Buku
+def tambah_buku(koneksi, buku_baru, catat_log=None):
 
+    cursor = None
+
+    try:
+        if isinstance(buku_baru, Buku):
+            data = buku_baru.to_tuple()
+        else:
+            data = tuple(buku_baru)
+
+        kode_buku, judul, penulis, penerbit, tahun_terbit = data
+
+        if not all([str(kode_buku).strip(), str(judul).strip(), str(penulis).strip(), str(penerbit).strip()]):
+            print("Gagal: Semua kolom buku wajib diisi.")
+            return False
+
+        try:
+            tahun_terbit = int(tahun_terbit)
+        except (ValueError, TypeError):
+            print("Gagal: Tahun terbit harus berupa angka.")
+            return False
+
+        data_valid = (
+            str(kode_buku).strip(),
+            str(judul).strip(),
+            str(penulis).strip(),
+            str(penerbit).strip(),
+            tahun_terbit,
+        )
+
+        cursor = koneksi.cursor()
+
+        query_cek = "SELECT kode_buku FROM buku WHERE kode_buku = %s"
+        cursor.execute(query_cek, (data_valid[0],))
+        if cursor.fetchone() is not None:
+            print(f"Gagal: Kode buku '{data_valid[0]}' sudah digunakan.")
+            return False
+
+        query_insert = """
+            INSERT INTO buku (kode_buku, judul, penulis, penerbit, tahun_terbit)
+            VALUES (%s, %s, %s, %s, %s)
+        """
+        cursor.execute(query_insert, data_valid)
+        koneksi.commit()
+
+        if catat_log is not None:
+            catat_log("add", data_valid[0])
+
+        print(f"Buku '{data_valid[0]}' berhasil ditambahkan!")
+        return True
+
+    except Exception as e:
+        koneksi.rollback()
+        print(f"Gagal menambahkan buku: {e}")
+        return False
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+
+def tampilkan_semua(koneksi):
+    cursor = None
+
+    try:
+        cursor = koneksi.cursor()
+
+        query = """
+            SELECT kode_buku, judul, penulis, penerbit, tahun_terbit
+            FROM buku
+            ORDER BY kode_buku ASC
+        """
+        cursor.execute(query)
+        daftar_buku = cursor.fetchall()
+
+        if not daftar_buku:
+            print("Belum ada data buku yang tersimpan.")
+            return []
+
+        print("\n=== DAFTAR SEMUA BUKU ===")
+        for i, row in enumerate(daftar_buku, start=1):
+            buku = Buku(row[0], row[1], row[2], row[3], row[4])
+            print(f"{i}. {buku.tampilkan_info()}")
+
+        return daftar_buku
+
+    except Exception as e:
+        print(f"Gagal menampilkan buku: {e}")
+        return []
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+            
 def hapus_buku(koneksi, id_buku, catat_log=None):
     """
     Menghapus buku berdasarkan ID buku.
