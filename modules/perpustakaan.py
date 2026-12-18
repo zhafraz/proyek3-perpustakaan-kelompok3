@@ -94,56 +94,57 @@ def tampilkan_semua(koneksi):
         if cursor is not None:
             cursor.close()
 
-
-def hapus_buku(koneksi, kode_buku, catat_log=None):
-    """
-    Menghapus buku berdasarkan kode buku.
-    """
-
-    cursor = None
-
-    try:
-        cursor = koneksi.cursor()
-
-        # 1. Memeriksa apakah buku tersedia
-        query_cek = "SELECT judul FROM buku WHERE kode_buku = %s"
-        cursor.execute(query_cek, (kode_buku,))
-        buku = cursor.fetchone()
-
-        if buku is None:
-            print("Buku tidak ditemukan.")
+    def hapus_buku(self, kode_buku):
+        koneksi = self.__db.get_koneksi()
+        if koneksi is None:
+            print("Gagal: Tidak ada koneksi ke database.")
             return False
 
-        # 2. Menampilkan judul dan meminta konfirmasi
-        print(f"Buku yang akan dihapus: {buku[0]}")
-        konfirmasi = input("Yakin ingin menghapus buku? (y/n): ")
-
-        if konfirmasi.lower() != "y":
-            print("Penghapusan dibatalkan.")
+        kode_buku = str(kode_buku).strip()
+        if kode_buku == "":
+            print("Gagal: Kode buku tidak boleh kosong.")
             return False
 
-        # 3. Menghapus buku
-        query_hapus = "DELETE FROM buku WHERE kode_buku = %s"
-        cursor.execute(query_hapus, (kode_buku,))
+        cursor = None
+        try:
+            cursor = koneksi.cursor()
 
-        # 4. Menyimpan perubahan
-        koneksi.commit()
+            # 1. Cek apakah buku ada dan ambil judulnya (tanpa mencatat log 'find')
+            query_cek = "SELECT judul FROM buku WHERE kode_buku = %s"
+            cursor.execute(query_cek, (kode_buku,))
+            buku = cursor.fetchone()
 
-        # 5. Mencatat aktivitas penghapusan
-        if catat_log is not None:
-            catat_log("delete")
+            if buku is None:
+                print("Buku tidak ditemukan.")
+                return False
 
-        print("Buku berhasil dihapus!")
-        return True
+            # 2. Tampilkan judul dan minta konfirmasi
+            print(f"Buku yang akan dihapus: {buku[0]}")
+            konfirmasi = input("Yakin ingin menghapus buku? (y/n): ").strip().lower()
 
-    except Exception as e:
-        koneksi.rollback()
-        print(f"Gagal menghapus buku: {e}")
-        return False
+            if konfirmasi != "y":
+                print("Penghapusan dibatalkan.")
+                return False
 
-    finally:
-        if cursor is not None:
-            cursor.close()
+            # 3. Hapus buku dan simpan perubahan ke database
+            query_hapus = "DELETE FROM buku WHERE kode_buku = %s"
+            cursor.execute(query_hapus, (kode_buku,))
+            koneksi.commit()
+
+            # 4. Catat log 'delete' hanya jika penghapusan benar-benar dilakukan
+            self.__log.catat_log("delete")
+            print("Buku berhasil dihapus!")
+            return True
+
+        except Exception as e:
+            if koneksi.is_connected():
+                koneksi.rollback()
+            print(f"Gagal menghapus buku: {e}")
+            return False
+
+        finally:
+            if cursor is not None:
+                cursor.close()
 
 def cari_buku(koneksi, kode_buku, catat_log=None):
     """
