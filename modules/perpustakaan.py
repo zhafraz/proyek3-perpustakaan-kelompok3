@@ -146,96 +146,126 @@ def tampilkan_semua(koneksi):
             if cursor is not None:
                 cursor.close()
 
-def cari_buku(koneksi, kode_buku, catat_log=None):
-    """
-    Mencari buku berdasarkan kode buku.
-
-    Parameter:
-    koneksi   : Koneksi database MySQL
-    kode_buku : Kode buku yang ingin dicari
-    catat_log : Fungsi untuk mencatat aktivitas pencarian
-    """
-
-    cursor = None
-
-    try:
-        cursor = koneksi.cursor()
-
-        # 1. Mencari buku berdasarkan kode_buku
-        query_cari = "SELECT * FROM buku WHERE kode_buku = %s"
-        cursor.execute(query_cari, (kode_buku,))
-        buku = cursor.fetchone()
-
-        # 2. Mencatat aktivitas pencarian
-        if catat_log is not None:
-            catat_log("find")
-
-        if buku is None:
-            print("Buku tidak ditemukan.")
-            return None
-
-        return buku
-
-    except Exception as e:
-        print(f"Gagal mencari buku: {e}")
-        return None
-
-    finally:
-        if cursor is not None:
-            cursor.close()
-
-
-def update_buku(koneksi, kode_buku, judul, penulis, penerbit, tahun_terbit, catat_log=None):
-    """
-    Memperbarui data buku berdasarkan kode buku (kode buku tidak diubah).
-
-    Parameter:
-    koneksi      : Koneksi database MySQL
-    kode_buku    : Kode buku yang ingin diperbarui
-    judul        : Judul buku baru
-    penulis      : Penulis baru
-    penerbit     : Penerbit baru
-    tahun_terbit : Tahun terbit baru (int)
-    catat_log    : Fungsi untuk mencatat aktivitas pembaruan
-    """
-
-    cursor = None
-
-    try:
-        cursor = koneksi.cursor()
-
-        # 1. Memeriksa apakah buku tersedia
-        query_cek = "SELECT * FROM buku WHERE kode_buku = %s"
-        cursor.execute(query_cek, (kode_buku,))
-        buku = cursor.fetchone()
-
-        if buku is None:
-            print("Buku tidak ditemukan.")
+    def cek_kode_buku(self, kode_buku):
+        # Dipakai secara internal oleh main.py sebelum input data update
+        # Sengaja TIDAK mencatat log 'find' agar tidak ada log palsu
+        koneksi = self.__db.get_koneksi()
+        if koneksi is None:
             return False
 
-        # 2. Memperbarui data buku
-        query_update = """
-            UPDATE buku
-            SET judul = %s, penulis = %s, penerbit = %s, tahun_terbit = %s
-            WHERE kode_buku = %s
-        """
-        cursor.execute(query_update, (judul, penulis, penerbit, tahun_terbit, kode_buku))
+        cursor = None
+        try:
+            kode_buku = str(kode_buku).strip()
+            cursor = koneksi.cursor()
+            query = "SELECT kode_buku FROM buku WHERE kode_buku = %s"
+            cursor.execute(query, (kode_buku,))
+            hasil = cursor.fetchone()
+            return hasil is not None
+        except Exception as e:
+            print(f"Gagal mengecek kode buku: {e}")
+            return False
+        finally:
+            if cursor is not None:
+                cursor.close()
 
-        # 3. Memastikan perubahan tersimpan
-        koneksi.commit()
+    def cari_buku(self, kode_buku):
+        koneksi = self.__db.get_koneksi()
+        if koneksi is None:
+            print("Gagal: Tidak ada koneksi ke database.")
+            return None
 
-        # 4. Mencatat aktivitas pembaruan
-        if catat_log is not None:
-            catat_log("update")
+        kode_buku = str(kode_buku).strip()
+        if kode_buku == "":
+            print("Gagal: Kode buku tidak boleh kosong.")
+            return None
 
-        print("Buku berhasil diperbarui!")
-        return True
+        cursor = None
+        try:
+            cursor = koneksi.cursor()
+            query_cari = """
+                SELECT kode_buku, judul, penulis, penerbit, tahun_terbit
+                FROM buku
+                WHERE kode_buku = %s
+            """
+            cursor.execute(query_cari, (kode_buku,))
+            row = cursor.fetchone()
 
-    except Exception as e:
-        koneksi.rollback()
-        print(f"Gagal memperbarui buku: {e}")
-        return False
+            # Catat log 'find' karena ini pencarian resmi dari menu Cari
+            self.__log.catat_log("find")
 
-    finally:
-        if cursor is not None:
-            cursor.close()
+            if row is None:
+                print("Buku tidak ditemukan.")
+                return None
+
+            return Buku(row[0], row[1], row[2], row[3], row[4])
+
+        except Exception as e:
+            print(f"Gagal mencari buku: {e}")
+            return None
+
+        finally:
+            if cursor is not None:
+                cursor.close()
+
+    def update_buku(self, kode_buku, judul, penulis, penerbit, tahun_terbit):
+        koneksi = self.__db.get_koneksi()
+        if koneksi is None:
+            print("Gagal: Tidak ada koneksi ke database.")
+            return False
+
+        # Rapikan spasi di awal/akhir teks
+        kode_buku = str(kode_buku).strip()
+        judul = str(judul).strip()
+        penulis = str(penulis).strip()
+        penerbit = str(penerbit).strip()
+
+        # Validasi sederhana: tidak boleh ada yang kosong
+        if kode_buku == "" or judul == "" or penulis == "" or penerbit == "":
+            print("Gagal: Kode buku, judul, penulis, dan penerbit wajib diisi.")
+            return False
+
+        # Validasi sederhana: tahun terbit harus angka bulat dan > 0
+        try:
+            tahun_terbit = int(tahun_terbit)
+        except (ValueError, TypeError):
+            print("Gagal: Tahun terbit harus berupa angka.")
+            return False
+
+        if tahun_terbit <= 0:
+            print("Gagal: Tahun terbit harus lebih dari 0.")
+            return False
+
+        cursor = None
+        try:
+            cursor = koneksi.cursor()
+
+            # 1. Cek apakah buku ada (tanpa memanggil cari_buku agar tidak jadi log 'find')
+            query_cek = "SELECT kode_buku FROM buku WHERE kode_buku = %s"
+            cursor.execute(query_cek, (kode_buku,))
+            if cursor.fetchone() is None:
+                print("Buku tidak ditemukan.")
+                return False
+
+            # 2. Update 4 kolom (kode_buku tidak diubah, hanya jadi patokan WHERE)
+            query_update = """
+                UPDATE buku
+                SET judul = %s, penulis = %s, penerbit = %s, tahun_terbit = %s
+                WHERE kode_buku = %s
+            """
+            cursor.execute(query_update, (judul, penulis, penerbit, tahun_terbit, kode_buku))
+            koneksi.commit()
+
+            # 3. Catat log 'update' setelah commit berhasil
+            self.__log.catat_log("update")
+            print("Buku berhasil diperbarui!")
+            return True
+
+        except Exception as e:
+            if koneksi.is_connected():
+                koneksi.rollback()
+            print(f"Gagal memperbarui buku: {e}")
+            return False
+
+        finally:
+            if cursor is not None:
+                cursor.close()
