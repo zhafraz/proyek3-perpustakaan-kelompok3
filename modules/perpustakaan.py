@@ -5,8 +5,11 @@ class Perpustakaan:
         self.__db = db
         self.__log = log
 
-        def tutup_koneksi(self):
+    def tutup_koneksi(self):
         self.__db.tutup_koneksi()
+
+    def tampilkan_log(self):
+        return self.__log.tampilkan_log()
 
     def tambah_buku(self, buku_baru):
         koneksi = self.__db.get_koneksi()
@@ -82,6 +85,7 @@ class Perpustakaan:
 
         cursor = None
         try:
+            koneksi.commit()  # Akhiri snapshot lama agar data terbaru dari client lain terbaca
             cursor = koneksi.cursor()
             query = """
                 SELECT kode_buku, judul, penulis, penerbit, tahun_terbit
@@ -114,100 +118,6 @@ class Perpustakaan:
             if cursor is not None:
                 cursor.close()
 
-                
-def tambah_buku(koneksi, buku_baru, catat_log=None):
-    cursor = None
-
-    try:
-        if isinstance(buku_baru, Buku):
-            data = buku_baru.to_tuple()
-        else:
-            data = tuple(buku_baru)
-
-        kode_buku, judul, penulis, penerbit, tahun_terbit = data
-
-        if not all([str(kode_buku).strip(), str(judul).strip(), str(penulis).strip(), str(penerbit).strip()]):
-            print("Gagal: Semua kolom buku wajib diisi.")
-            return False
-
-        try:
-            tahun_terbit = int(tahun_terbit)
-        except (ValueError, TypeError):
-            print("Gagal: Tahun terbit harus berupa angka.")
-            return False
-
-        data_valid = (
-            str(kode_buku).strip(),
-            str(judul).strip(),
-            str(penulis).strip(),
-            str(penerbit).strip(),
-            tahun_terbit,
-        )
-
-        cursor = koneksi.cursor()
-
-        query_cek = "SELECT kode_buku FROM buku WHERE kode_buku = %s"
-        cursor.execute(query_cek, (data_valid[0],))
-        if cursor.fetchone() is not None:
-            print(f"Gagal: Kode buku '{data_valid[0]}' sudah digunakan.")
-            return False
-
-        query_insert = """
-            INSERT INTO buku (kode_buku, judul, penulis, penerbit, tahun_terbit)
-            VALUES (%s, %s, %s, %s, %s)
-        """
-        cursor.execute(query_insert, data_valid)
-        koneksi.commit()
-
-        if catat_log is not None:
-            catat_log("add")
-
-        print(f"Buku '{data_valid[0]}' berhasil ditambahkan!")
-        return True
-
-    except Exception as e:
-        koneksi.rollback()
-        print(f"Gagal menambahkan buku: {e}")
-        return False
-
-    finally:
-        if cursor is not None:
-            cursor.close()
-
-
-def tampilkan_semua(koneksi):
-    cursor = None
-
-    try:
-        cursor = koneksi.cursor()
-
-        query = """
-            SELECT kode_buku, judul, penulis, penerbit, tahun_terbit
-            FROM buku
-            ORDER BY kode_buku ASC
-        """
-        cursor.execute(query)
-        daftar_buku = cursor.fetchall()
-
-        if not daftar_buku:
-            print("Belum ada data buku yang tersimpan.")
-            return []
-
-        print("\n=== DAFTAR SEMUA BUKU ===")
-        for i, row in enumerate(daftar_buku, start=1):
-            buku = Buku(row[0], row[1], row[2], row[3], row[4])
-            print(f"{i}. {buku.tampilkan_info()}")
-
-        return daftar_buku
-
-    except Exception as e:
-        print(f"Gagal menampilkan buku: {e}")
-        return []
-
-    finally:
-        if cursor is not None:
-            cursor.close()
-
     def hapus_buku(self, kode_buku):
         koneksi = self.__db.get_koneksi()
         if koneksi is None:
@@ -221,6 +131,7 @@ def tampilkan_semua(koneksi):
 
         cursor = None
         try:
+            koneksi.commit()  # Akhiri snapshot lama agar data terbaru dari client lain terbaca
             cursor = koneksi.cursor()
 
             # 1. Cek apakah buku ada dan ambil judulnya (tanpa mencatat log 'find')
@@ -260,27 +171,40 @@ def tampilkan_semua(koneksi):
             if cursor is not None:
                 cursor.close()
 
-    def cek_kode_buku(self, kode_buku):
-        # Dipakai secara internal oleh main.py sebelum input data update
+    def ambil_buku_tanpa_log(self, kode_buku):
+        # Dipakai secara internal oleh main.py (menu tambah/update)
         # Sengaja TIDAK mencatat log 'find' agar tidak ada log palsu
         koneksi = self.__db.get_koneksi()
         if koneksi is None:
-            return False
+            return None
+
+        kode_buku = str(kode_buku).strip()
+        if kode_buku == "":
+            return None
 
         cursor = None
         try:
-            kode_buku = str(kode_buku).strip()
+            koneksi.commit()  # Akhiri snapshot lama agar data terbaru dari client lain terbaca
             cursor = koneksi.cursor()
-            query = "SELECT kode_buku FROM buku WHERE kode_buku = %s"
+            query = """
+                SELECT kode_buku, judul, penulis, penerbit, tahun_terbit
+                FROM buku
+                WHERE kode_buku = %s
+            """
             cursor.execute(query, (kode_buku,))
-            hasil = cursor.fetchone()
-            return hasil is not None
+            row = cursor.fetchone()
+            if row is None:
+                return None
+            return Buku(row[0], row[1], row[2], row[3], row[4])
         except Exception as e:
-            print(f"Gagal mengecek kode buku: {e}")
-            return False
+            print(f"Gagal mengambil data buku: {e}")
+            return None
         finally:
             if cursor is not None:
                 cursor.close()
+
+    def cek_kode_buku(self, kode_buku):
+        return self.ambil_buku_tanpa_log(kode_buku) is not None
 
     def cari_buku(self, kode_buku):
         koneksi = self.__db.get_koneksi()
@@ -295,6 +219,7 @@ def tampilkan_semua(koneksi):
 
         cursor = None
         try:
+            koneksi.commit()  # Akhiri snapshot lama agar data terbaru dari client lain terbaca
             cursor = koneksi.cursor()
             query_cari = """
                 SELECT kode_buku, judul, penulis, penerbit, tahun_terbit
@@ -351,6 +276,7 @@ def tampilkan_semua(koneksi):
 
         cursor = None
         try:
+            koneksi.commit()  # Akhiri snapshot lama agar data terbaru dari client lain terbaca
             cursor = koneksi.cursor()
 
             # 1. Cek apakah buku ada (tanpa memanggil cari_buku agar tidak jadi log 'find')

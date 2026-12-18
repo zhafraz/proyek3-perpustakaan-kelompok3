@@ -50,6 +50,7 @@ class DatabaseHandler:
         if not conn:
             return None
         try:
+            conn.commit()  # Akhiri snapshot lama agar selalu membaca data terbaru dari client lain
             with conn.cursor(dictionary=True) as cursor:
                 cursor.execute(query, params or ())
                 return cursor.fetchall()
@@ -62,6 +63,7 @@ class DatabaseHandler:
         if not conn:
             return None
         try:
+            conn.commit()  # Akhiri snapshot lama agar selalu membaca data terbaru dari client lain
             with conn.cursor(dictionary=True) as cursor:
                 cursor.execute(query, params or ())
                 return cursor.fetchone()
