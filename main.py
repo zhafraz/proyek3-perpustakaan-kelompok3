@@ -60,27 +60,28 @@ def menu_update(perpus):
         print(f"Buku dengan kode '{kode}' tidak ditemukan!")
         return
 
+    kode_asli, judul_lama, penulis_lama, penerbit_lama, tahun_lama = buku_lama.to_tuple()
+
     print("\nData Buku Saat Ini:")
     print(buku_lama.tampilkan_info())
 
-    print("\nMasukkan Data Baru:")
-    judul_baru = input("Judul Baru       : ").strip()
-    penulis_baru = input("Penulis Baru     : ").strip()
-    penerbit_baru = input("Penerbit Baru    : ").strip()
+    print("\nMasukkan Data Baru (tekan Enter jika tidak ingin mengubah):")
+    judul_baru = input(f"Judul Baru [{judul_lama}]       : ").strip() or judul_lama
+    penulis_baru = input(f"Penulis Baru [{penulis_lama}]     : ").strip() or penulis_lama
+    penerbit_baru = input(f"Penerbit Baru [{penerbit_lama}]    : ").strip() or penerbit_lama
+    tahun_input = input(f"Tahun Terbit Baru [{tahun_lama}]: ").strip()
 
-    if judul_baru == "" or penulis_baru == "" or penerbit_baru == "":
-        print("Judul, penulis, dan penerbit tidak boleh kosong!")
-        return
+    if tahun_input == "":
+        tahun_baru = tahun_lama
+    else:
+        try:
+            tahun_baru = int(tahun_input)
+        except ValueError:
+            print("Input tahun harus berupa angka!")
+            return
 
-    try:
-        tahun_baru = int(input("Tahun Terbit Baru: ").strip())
-    except ValueError:
-        print("Input tahun harus berupa angka!")
-        return
-
-    perpus.update_buku(kode, judul_baru, penulis_baru, penerbit_baru, tahun_baru)
-
-
+    perpus.update_buku(kode_asli, judul_baru, penulis_baru, penerbit_baru, tahun_baru)
+    
 def menu_hapus(perpus):
     print("\n--- [4] Hapus Data Buku ---")
     kode = input("Masukkan Kode Buku yang akan dihapus: ").strip()
