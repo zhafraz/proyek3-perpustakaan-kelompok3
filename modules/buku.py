@@ -23,7 +23,7 @@ class Buku:
 
     def format_simpan(self):
         return ( 
-            f"{self.__kode_buku} {self.__judul} {self.__penulis} {self.__penerbit}{self.__tahun_terbit}"
+            f"{self.__kode_buku} {self.__judul} {self.__penulis} {self.__penerbit} {self.__tahun_terbit}"
         )
 
     def get_kode_buku(self):
