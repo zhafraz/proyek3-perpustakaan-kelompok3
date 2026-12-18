@@ -24,6 +24,12 @@ class DatabaseHandler:
             self.connection.close()
             self.connection = None
 
+    def get_koneksi(self):
+        return self.connect()
+
+    def tutup_koneksi(self):
+        self.close()    
+
     def execute_query(self, query, params=None):
         conn = self.connect()
         if not conn:
