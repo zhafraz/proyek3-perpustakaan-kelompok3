@@ -24,6 +24,19 @@ class LogHandler:
         """
         return self.db.fetch_all(query) or []
 
+    def catat_log(self, jenis_transaksi):
+        return self.add_log(jenis_transaksi)
+
+    def tampilkan_log(self):
+        logs = self.get_logs()
+        if not logs:
+            print("Belum ada riwayat aktivitas.")
+            return []
+
+        print("\n=== RIWAYAT LOG AKTIVITAS ===")
+        for row in logs:
+            print(f"[{row['id_log']}] {row['waktu_transaksi']} - {row['jenis_transaksi'].upper()}")
+        return logs
 
 if __name__ == "__main__":
     log = LogHandler()
