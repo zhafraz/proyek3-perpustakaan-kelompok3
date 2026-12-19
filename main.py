@@ -4,7 +4,6 @@ from modules.db_handler import DatabaseHandler
 from modules.log_handler import LogHandler
 from modules.perpustakaan import Perpustakaan
 
-
 def menu_tambah(perpus):
     print("\n--- [1] Tambah Data Buku ---")
     kode = input("Masukkan Kode Buku   : ").strip()
@@ -81,7 +80,7 @@ def menu_update(perpus):
             return
 
     perpus.update_buku(kode_asli, judul_baru, penulis_baru, penerbit_baru, tahun_baru)
-    
+
 def menu_hapus(perpus):
     print("\n--- [4] Hapus Data Buku ---")
     kode = input("Masukkan Kode Buku yang akan dihapus: ").strip()
